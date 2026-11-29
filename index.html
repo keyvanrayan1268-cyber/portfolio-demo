@@ -1,0 +1,433 @@
+<!DOCTYPE html>
+<html lang="fa" dir="rtl">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>سبد ارزی من — نسخه دسکتاپ</title>
+<script src="https://cdn.tailwindcss.com"></script>
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+<link href="https://cdn.jsdelivr.net/gh/rastikerdar/vazirmatn@v33.003/Vazirmatn-font-face.css" rel="stylesheet" />
+<style>
+  body { font-family: 'Vazirmatn', sans-serif; background: #f1f5f9; }
+  .card { background: #fff; border-radius: 1rem; box-shadow: 0 1px 3px rgba(0,0,0,.06); }
+</style>
+</head>
+<body class="min-h-screen">
+
+<!-- Sidebar + Main layout -->
+<div class="flex min-h-screen">
+
+  <!-- Sidebar -->
+  <aside class="w-64 bg-white border-l shadow-sm flex-shrink-0 hidden md:flex flex-col">
+    <div class="p-5 border-b flex items-center gap-3">
+      <div class="w-10 h-10 rounded-xl bg-gradient-to-br from-blue-500 to-indigo-600"></div>
+      <div>
+        <p class="font-bold">سبد ارزی</p>
+        <p class="text-xs text-gray-400">نسخه دسکتاپ</p>
+      </div>
+    </div>
+    <nav class="p-3 space-y-1 flex-1">
+      <button class="side-btn w-full text-right px-4 py-3 rounded-xl flex items-center gap-3" data-tab="dash">
+        <span>🏠</span><span>داشبورد</span>
+      </button>
+      <button class="side-btn w-full text-right px-4 py-3 rounded-xl flex items-center gap-3" data-tab="alerts">
+        <span>🔔</span><span>هشدار قیمت</span>
+      </button>
+      <button class="side-btn w-full text-right px-4 py-3 rounded-xl flex items-center gap-3" data-tab="journal">
+        <span>📓</span><span>ژورنال معاملات</span>
+      </button>
+      <button class="side-btn w-full text-right px-4 py-3 rounded-xl flex items-center gap-3" data-tab="wallets">
+        <span>💼</span><span>کیف پول‌ها</span>
+      </button>
+    </nav>
+    <div class="p-4 border-t text-xs text-gray-400">
+      داده‌ها در مرورگر ذخیره می‌شوند
+    </div>
+  </aside>
+
+  <!-- Main content -->
+  <main class="flex-1 p-6 space-y-6 overflow-x-auto">
+
+    <!-- Topbar (mobile) -->
+    <div class="md:hidden flex gap-2 overflow-x-auto pb-2">
+      <button class="side-btn-m px-3 py-2 rounded-lg bg-blue-600 text-white text-sm" data-tab="dash">داشبورد</button>
+      <button class="side-btn-m px-3 py-2 rounded-lg bg-white text-sm" data-tab="alerts">هشدار</button>
+      <button class="side-btn-m px-3 py-2 rounded-lg bg-white text-sm" data-tab="journal">ژورنال</button>
+      <button class="side-btn-m px-3 py-2 rounded-lg bg-white text-sm" data-tab="wallets">کیف پول</button>
+    </div>
+
+    <!-- ===== Dashboard ===== -->
+    <section id="tab-dash" class="tab-panel space-y-6">
+      <div class="grid grid-cols-1 md:grid-cols-4 gap-4">
+        <div class="card p-5 md:col-span-2 bg-gradient-to-br from-blue-600 to-indigo-700 text-white">
+          <p class="text-blue-100 text-sm">ارزش کل سبد</p>
+          <p class="text-3xl font-bold mt-2" id="totalValue">$۰</p>
+          <p class="text-blue-100 text-xs mt-3" id="lastUpdate">—</p>
+        </div>
+        <div class="card p-5">
+          <p class="text-gray-500 text-sm">تعداد دارایی</p>
+          <p class="text-2xl font-bold mt-2" id="countAssets">۰</p>
+        </div>
+        <div class="card p-5">
+          <p class="text-gray-500 text-sm">تعداد کیف پول</p>
+          <p class="text-2xl font-bold mt-2" id="countWallets">۰</p>
+        </div>
+      </div>
+
+      <div class="grid grid-cols-1 lg:grid-cols-3 gap-4">
+        <div class="card p-5 lg:col-span-2">
+          <div class="flex items-center justify-between mb-4">
+            <h2 class="font-bold">تخصیص دارایی</h2>
+            <div class="flex gap-1 text-xs">
+              <button class="chart-tab px-3 py-1.5 rounded-lg" data-chart="asset">دارایی</button>
+              <button class="chart-tab px-3 py-1.5 rounded-lg" data-chart="chain">شبکه</button>
+            </div>
+          </div>
+          <div class="h-72"><canvas id="pieChart"></canvas></div>
+        </div>
+        <div class="card p-5">
+          <h2 class="font-bold mb-3">کیف پول‌ها</h2>
+          <div id="walletMini" class="space-y-2 text-sm"></div>
+          <button onclick="renderAssets();renderChart('asset');renderWallets()" class="w-full mt-4 bg-blue-600 hover:bg-blue-700 text-white py-2.5 rounded-xl text-sm font-medium">
+            🔄 به‌روزرسانی
+          </button>
+        </div>
+      </div>
+
+      <div class="card overflow-hidden">
+        <div class="p-5 border-b flex items-center justify-between">
+          <h2 class="font-bold">دارایی‌ها</h2>
+          <input id="searchInput" class="text-sm border rounded-lg px-3 py-2 w-56" placeholder="جستجو..." />
+        </div>
+        <div class="overflow-x-auto">
+          <table class="w-full text-sm">
+            <thead class="bg-gray-50 text-gray-500">
+              <tr>
+                <th class="p-3 text-right font-medium">دارایی</th>
+                <th class="p-3 font-medium">شبکه</th>
+                <th class="p-3 font-medium">مقدار</th>
+                <th class="p-3 font-medium">قیمت (USD)</th>
+                <th class="p-3 font-medium">ارزش (USD)</th>
+                <th class="p-3 font-medium">تغییر ۲۴س</th>
+              </tr>
+            </thead>
+            <tbody id="assetBody"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- ===== Alerts ===== -->
+    <section id="tab-alerts" class="tab-panel hidden space-y-4">
+      <div class="card p-5">
+        <h2 class="font-bold mb-4">هشدار جدید</h2>
+        <form onsubmit="addAlert(event)" class="grid grid-cols-1 md:grid-cols-5 gap-3 text-sm">
+          <input class="border rounded-xl px-3 py-2.5" placeholder="نماد (BTC)" id="alertSymbol" required />
+          <select class="border rounded-xl px-3 py-2.5" id="alertCond">
+            <option value="above">بالاتر از</option>
+            <option value="below">پایین‌تر از</option>
+          </select>
+          <input class="border rounded-xl px-3 py-2.5" type="number" placeholder="قیمت هدف" id="alertPrice" required />
+          <select class="border rounded-xl px-3 py-2.5" id="alertChain">
+            <option value="">بومی</option>
+            <option>ethereum</option><option>bsc</option><option>solana</option><option>tron</option>
+          </select>
+          <button class="bg-blue-600 hover:bg-blue-700 text-white rounded-xl px-4 py-2.5 font-medium">افزودن</button>
+        </form>
+      </div>
+      <div id="alertList" class="card divide-y"></div>
+    </section>
+
+    <!-- ===== Journal ===== -->
+    <section id="tab-journal" class="tab-panel hidden space-y-4">
+      <div class="grid grid-cols-2 md:grid-cols-4 gap-4">
+        <div class="card p-4"><p class="text-gray-500 text-sm">معاملات</p><p class="text-2xl font-bold mt-1" id="jTrades">۰</p></div>
+        <div class="card p-4"><p class="text-gray-500 text-sm">Win Rate</p><p class="text-2xl font-bold text-green-600 mt-1" id="jWin">—</p></div>
+        <div class="card p-4"><p class="text-gray-500 text-sm">سود کل</p><p class="text-2xl font-bold mt-1" id="jPnl">$۰</p></div>
+        <div class="card p-4"><p class="text-gray-500 text-sm">برد/باخت</p><p class="text-2xl font-bold mt-1" id="jWL">—</p></div>
+      </div>
+      <div class="card p-5">
+        <h2 class="font-bold mb-4">معامله جدید</h2>
+        <form onsubmit="addTrade(event)" class="grid grid-cols-1 md:grid-cols-5 gap-3 text-sm">
+          <input class="border rounded-xl px-3 py-2.5" placeholder="نماد (BTCUSDT)" id="jSymbol" required />
+          <select class="border rounded-xl px-3 py-2.5" id="jSide">
+            <option value="buy">خرید</option><option value="sell">فروش</option>
+          </select>
+          <input class="border rounded-xl px-3 py-2.5" type="number" step="any" placeholder="مقدار" id="jQty" required />
+          <input class="border rounded-xl px-3 py-2.5" type="number" step="any" placeholder="قیمت ورود" id="jEntry" required />
+          <button class="bg-blue-600 hover:bg-blue-700 text-white rounded-xl px-4 py-2.5 font-medium">ثبت</button>
+        </form>
+      </div>
+      <div class="card overflow-hidden">
+        <table class="w-full text-sm">
+          <thead class="bg-gray-50 text-gray-500">
+            <tr>
+              <th class="p-3 text-right">نماد</th><th>جهت</th><th>مقدار</th><th>ورود</th><th>خروج</th><th>PnL</th><th>وضعیت</th><th></th>
+            </tr>
+          </thead>
+          <tbody id="journalBody"></tbody>
+        </table>
+      </div>
+    </section>
+
+    <!-- ===== Wallets ===== -->
+    <section id="tab-wallets" class="tab-panel hidden space-y-4">
+      <div class="card p-5">
+        <h2 class="font-bold mb-4">کیف پول جدید</h2>
+        <form onsubmit="addWallet(event)" class="grid grid-cols-1 md:grid-cols-5 gap-3 text-sm">
+          <input class="border rounded-xl px-3 py-2.5" placeholder="نام (Trust اصلی)" id="wLabel" required />
+          <select class="border rounded-xl px-3 py-2.5" id="wProvider">
+            <option value="trustwallet">Trust Wallet</option>
+            <option value="safepal">SafePal</option>
+          </select>
+          <select class="border rounded-xl px-3 py-2.5" id="wChain">
+            <option>ethereum</option><option>bsc</option><option>polygon</option>
+            <option>arbitrum</option><option>base</option><option>bitcoin</option>
+            <option>solana</option><option>tron</option>
+          </select>
+          <input class="border rounded-xl px-3 py-2.5 md:col-span-1" placeholder="آدرس عمومی" id="wAddress" required />
+          <button class="bg-blue-600 hover:bg-blue-700 text-white rounded-xl px-4 py-2.5 font-medium">افزودن</button>
+        </form>
+      </div>
+      <div id="walletList" class="grid grid-cols-1 md:grid-cols-3 gap-4"></div>
+    </section>
+
+  </main>
+</div>
+
+<script>
+// ---------- داده اولیه ----------
+const defaultAssets = [
+  { symbol: "BTC",  chain: "bitcoin",  amount: 0.042, price: 67000, change: 2.1 },
+  { symbol: "ETH",  chain: "ethereum", amount: 1.85,  price: 3200,  change: 1.4 },
+  { symbol: "BNB",  chain: "bsc",      amount: 4.2,   price: 590,   change: -0.8 },
+  { symbol: "SOL",  chain: "solana",   amount: 12.5,  price: 148,   change: 3.2 },
+  { symbol: "USDT", chain: "tron",     amount: 1500,  price: 1,     change: 0.01 },
+];
+const defaultWallets = [
+  { label: "Trust اصلی", provider: "trustwallet", chain: "ethereum", address: "0x..." },
+  { label: "SafePal BSC", provider: "safepal",    chain: "bsc",      address: "0x..." },
+  { label: "Trust Tron",  provider: "trustwallet", chain: "tron",    address: "T..." },
+];
+
+const store = {
+  get(k, d) { try { return JSON.parse(localStorage.getItem(k)) ?? d } catch { return d } },
+  set(k, v) { localStorage.setItem(k, JSON.stringify(v)) }
+};
+const assets  = store.get("assets", defaultAssets);
+let alerts    = store.get("alerts", []);
+let journal   = store.get("journal", []);
+let wallets   = store.get("wallets", defaultWallets);
+
+const usd = n => "$" + n.toLocaleString("en-US", { maximumFractionDigits: 2 });
+const fmt = n => n.toLocaleString("fa-IR", { maximumFractionDigits: 4 });
+
+// ---------- Dashboard ----------
+function updateTotal() {
+  const total = assets.reduce((s, a) => s + a.amount * a.price, 0);
+  document.getElementById("totalValue").textContent = usd(total);
+  document.getElementById("lastUpdate").textContent = "آخرین به‌روزرسانی: " + new Date().toLocaleTimeString("fa-IR");
+  document.getElementById("countAssets").textContent = fmt(assets.length);
+  document.getElementById("countWallets").textContent = fmt(wallets.length);
+}
+updateTotal();
+
+function renderAssets(filter = "") {
+  document.getElementById("assetBody").innerHTML = assets
+    .filter(a => a.symbol.toLowerCase().includes(filter.toLowerCase()))
+    .map(a => {
+      const value = a.amount * a.price;
+      const cls = a.change > 0 ? "text-green-600" : a.change < 0 ? "text-red-600" : "text-gray-500";
+      const sign = a.change > 0 ? "+" : "";
+      return `
+        <tr class="border-t hover:bg-gray-50">
+          <td class="p-3 text-right font-bold">${a.symbol}</td>
+          <td class="p-3 text-center text-gray-500">${a.chain}</td>
+          <td class="p-3 text-center">${fmt(a.amount)}</td>
+          <td class="p-3 text-center">${usd(a.price)}</td>
+          <td class="p-3 text-center font-medium">${usd(value)}</td>
+          <td class="p-3 text-center ${cls}">${sign}${a.change}%</td>
+        </tr>`;
+    }).join("");
+}
+renderAssets();
+document.getElementById("searchInput").addEventListener("input", e => renderAssets(e.target.value));
+
+// ---------- Chart ----------
+let pieChart;
+const colors = ["#3b82f6","#10b981","#f59e0b","#ef4444","#8b5cf6","#ec4899"];
+function renderChart(mode) {
+  const m = {};
+  assets.forEach(a => {
+    const k = mode === "asset" ? a.symbol : a.chain;
+    m[k] = (m[k] || 0) + a.amount * a.price;
+  });
+  if (pieChart) pieChart.destroy();
+  pieChart = new Chart(document.getElementById("pieChart"), {
+    type: "doughnut",
+    data: { labels: Object.keys(m), datasets: [{ data: Object.values(m), backgroundColor: colors, borderWidth: 0 }] },
+    options: {
+      responsive: true, maintainAspectRatio: false,
+      plugins: {
+        legend: { position: "bottom", labels: { font: { family: "Vazirmatn", size: 12 }, boxWidth: 12 } },
+        tooltip: { callbacks: { label: c => ` ${c.label}: ${usd(c.raw)}` } }
+      },
+      cutout: "65%"
+    }
+  });
+}
+renderChart("asset");
+
+// ---------- Wallets ----------
+function renderWallets() {
+  document.getElementById("walletMini").innerHTML = wallets.map(w => `
+    <div class="flex items-center justify-between p-2 rounded-lg bg-gray-50">
+      <div>
+        <p class="font-medium">${w.label}</p>
+        <p class="text-xs text-gray-400">${w.provider} · ${w.chain}</p>
+      </div>
+      <span class="text-green-600 text-xs">فعال</span>
+    </div>`).join("");
+
+  document.getElementById("walletList").innerHTML = wallets.map((w, i) => `
+    <div class="card p-4 space-y-2">
+      <div class="flex items-center justify-between">
+        <p class="font-bold">${w.label}</p>
+        <button onclick="removeWallet(${i})" class="text-red-500 text-sm">حذف</button>
+      </div>
+      <p class="text-xs text-gray-500">${w.provider} · ${w.chain}</p>
+      <p class="text-xs text-gray-400 break-all">${w.address}</p>
+      <span class="inline-block text-xs bg-green-50 text-green-700 px-2 py-1 rounded-lg">فعال</span>
+    </div>`).join("");
+}
+function addWallet(e) {
+  e.preventDefault();
+  wallets.unshift({
+    label: document.getElementById("wLabel").value,
+    provider: document.getElementById("wProvider").value,
+    chain: document.getElementById("wChain").value,
+    address: document.getElementById("wAddress").value,
+  });
+  store.set("wallets", wallets);
+  renderWallets(); updateTotal(); e.target.reset();
+}
+function removeWallet(i) {
+  wallets.splice(i, 1);
+  store.set("wallets", wallets);
+  renderWallets(); updateTotal();
+}
+renderWallets();
+
+// ---------- Alerts ----------
+function renderAlerts() {
+  const el = document.getElementById("alertList");
+  if (!alerts.length) { el.innerHTML = `<p class="text-center text-gray-400 text-sm py-8">هنوز هشداری ندارید</p>`; return; }
+  el.innerHTML = alerts.map((a, i) => `
+    <div class="flex items-center justify-between p-4 border-b last:border-0">
+      <div>
+        <span class="font-bold">${a.symbol}</span>
+        <span class="text-gray-500 text-sm mx-2">${a.condition === "above" ? "≥" : "≤"} ${usd(a.target)}</span>
+      </div>
+      <div class="flex items-center gap-3">
+        <span class="${a.active ? "text-green-600" : "text-gray-400"} text-sm">${a.active ? "فعال" : "trigger شده"}</span>
+        <button onclick="removeAlert(${i})" class="text-red-500 text-lg px-2">×</button>
+      </div>
+    </div>`).join("");
+}
+function addAlert(e) {
+  e.preventDefault();
+  alerts.unshift({
+    symbol: document.getElementById("alertSymbol").value.toUpperCase(),
+    condition: document.getElementById("alertCond").value,
+    target: +document.getElementById("alertPrice").value,
+    chain: document.getElementById("alertChain").value,
+    active: true
+  });
+  store.set("alerts", alerts); renderAlerts(); e.target.reset();
+}
+function removeAlert(i) { alerts.splice(i, 1); store.set("alerts", alerts); renderAlerts(); }
+renderAlerts();
+
+// ---------- Journal ----------
+function renderJournal() {
+  const closed = journal.filter(t => t.pnl !== null);
+  const wins = closed.filter(t => t.pnl > 0).length;
+  const losses = closed.filter(t => t.pnl <= 0).length;
+  const totalPnl = closed.reduce((s, t) => s + t.pnl, 0);
+
+  document.getElementById("jTrades").textContent = fmt(journal.length);
+  document.getElementById("jWin").textContent = closed.length ? Math.round(wins/closed.length*100) + "%" : "—";
+  document.getElementById("jPnl").textContent = usd(totalPnl);
+  document.getElementById("jWL").textContent = `${fmt(wins)}/${fmt(losses)}`;
+
+  document.getElementById("journalBody").innerHTML = journal.map((t, i) => `
+    <tr class="border-t hover:bg-gray-50">
+      <td class="p-3 text-right font-bold">${t.symbol}</td>
+      <td class="p-3 text-center">${t.side === "buy" ? "خرید" : "فروش"}</td>
+      <td class="p-3 text-center">${fmt(t.qty)}</td>
+      <td class="p-3 text-center">${usd(t.entry)}</td>
+      <td class="p-3 text-center">${t.exit ? usd(t.exit) : "—"}</td>
+      <td class="p-3 text-center ${t.pnl > 0 ? "text-green-600" : t.pnl < 0 ? "text-red-600" : ""}">
+        ${t.pnl !== null ? usd(t.pnl) : "—"}
+      </td>
+      <td class="p-3 text-center text-xs">${t.pnl !== null ? "بسته" : "باز"}</td>
+      <td class="p-3 text-center">
+        ${t.pnl === null ? `<button onclick="closeTrade(${i})" class="text-blue-600 text-xs bg-blue-50 px-3 py-1 rounded-lg">بستن</button>` : ""}
+      </td>
+    </tr>`).join("");
+}
+function addTrade(e) {
+  e.preventDefault();
+  journal.unshift({
+    symbol: document.getElementById("jSymbol").value.toUpperCase(),
+    side: document.getElementById("jSide").value,
+    qty: +document.getElementById("jQty").value,
+    entry: +document.getElementById("jEntry").value,
+    exit: null, pnl: null
+  });
+  store.set("journal", journal); renderJournal(); e.target.reset();
+}
+function closeTrade(i) {
+  const price = prompt("قیمت خروج (USD):");
+  if (!price) return;
+  const t = journal[i];
+  t.exit = +price;
+  const gross = (t.exit - t.entry) * t.qty;
+  t.pnl = t.side === "buy" ? gross : -gross;
+  store.set("journal", journal); renderJournal();
+}
+renderJournal();
+
+// ---------- Tabs ----------
+function setTab(name) {
+  document.querySelectorAll(".tab-panel").forEach(p => p.classList.add("hidden"));
+  document.getElementById("tab-" + name).classList.remove("hidden");
+  document.querySelectorAll(".side-btn").forEach(b => {
+    const on = b.dataset.tab === name;
+    b.classList.toggle("bg-blue-50", on);
+    b.classList.toggle("text-blue-600", on);
+    b.classList.toggle("font-bold", on);
+  });
+  document.querySelectorAll(".side-btn-m").forEach(b => {
+    const on = b.dataset.tab === name;
+    b.classList.toggle("bg-blue-600", on);
+    b.classList.toggle("text-white", on);
+    b.classList.toggle("bg-white", !on);
+  });
+}
+document.querySelectorAll(".side-btn, .side-btn-m").forEach(b => {
+  b.addEventListener("click", () => setTab(b.dataset.tab));
+});
+setTab("dash");
+
+document.querySelectorAll(".chart-tab").forEach(b => {
+  b.addEventListener("click", () => {
+    document.querySelectorAll(".chart-tab").forEach(x => x.classList.remove("bg-blue-600","text-white"));
+    b.classList.add("bg-blue-600","text-white");
+    renderChart(b.dataset.chart);
+  });
+});
+document.querySelector(".chart-tab").classList.add("bg-blue-600","text-white");
+</script>
+</body>
+</html>
